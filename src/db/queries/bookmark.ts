@@ -9,6 +9,7 @@ import {
   and,
   asc,
   count,
+  countDistinct,
   desc,
   eq,
   gt,
@@ -583,15 +584,15 @@ export async function getDrillDownTags(
   tags: string[],
   site?: string,
 ) {
-  const dbTags = tags.map((tag) => tag.toLowerCase())
+  const dbTags = _.uniq(tags.map((tag) => tag.toLowerCase()))
 
   let sq
 
   if (dbTags.length > 0) {
     const filters: SQL[] = []
     filters.push(eq(userTags.ownerId, userId))
-
-    const pgTagsArray = `{${dbTags.map((tag) => `"${tag}"`).join(",")}}`
+    // Only join the requested tags, then keep bookmarks that have all of them
+    filters.push(inArray(userTags.name, dbTags))
 
     let stmt = db
       .select({
@@ -600,7 +601,7 @@ export async function getDrillDownTags(
       .from(userTags)
       .innerJoin(bookmarkTags, eq(userTags.id, bookmarkTags.tagId))
       .groupBy(bookmarkTags.bookmarkId)
-      .having(sql`array_agg(${userTags.name}) @> ${pgTagsArray}::VARCHAR[]`)
+      .having(eq(countDistinct(userTags.name), dbTags.length))
 
     if (site) {
       filters.push(eq(bookmarks.site, site))
@@ -852,18 +853,18 @@ function buildBookmarksQuery<T extends PgSelect>(args: {
     query = qb
       .innerJoin(bookmarkTags, eq(bookmarks.id, bookmarkTags.bookmarkId))
       .innerJoin(userTags, eq(userTags.id, bookmarkTags.tagId))
-    const dbTags = tags.map((tag) => tag.toLowerCase())
-    const [first, ...rest] = dbTags
-    if (!rest.length) {
-      // The where clause with owner_id is needed for performance, to use the
-      // `unique_owner_id_name` index on the user_tag table
-      filters.push(eq(userTags.ownerId, userId))
-      filters.push(eq(userTags.name, first))
+    const dbTags = _.uniq(tags.map((tag) => tag.toLowerCase()))
+    // The where clause with owner_id is needed for performance, to use the
+    // `unique_owner_id_name` index on the user_tag table
+    filters.push(eq(userTags.ownerId, userId))
+    if (dbTags.length === 1) {
+      filters.push(eq(userTags.name, dbTags[0]))
     } else {
-      const pgTagsArray = `{${dbTags.map((tag) => `"${tag}"`).join(",")}}`
+      // Only join the requested tags, then keep bookmarks that have all of them
+      filters.push(inArray(userTags.name, dbTags))
       query = qb
         .groupBy(bookmarks.id)
-        .having(sql`array_agg(${userTags.name}) @> ${pgTagsArray}::VARCHAR[]`)
+        .having(eq(countDistinct(userTags.name), dbTags.length))
     }
   } else if (untagged) {
     query = qb.leftJoin(bookmarkTags, eq(bookmarks.id, bookmarkTags.bookmarkId))
