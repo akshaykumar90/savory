@@ -24,6 +24,8 @@ import { RefreshOnFocus } from "./refresh-on-focus"
 import { WaitForMutations } from "./wait-for-mutations"
 import { getUser } from "@/db/queries/user"
 import { db } from "@/db/drizzle"
+import { measure } from "@/lib/server-timing"
+import { ServerTimingLog } from "@/components/server-timing-log"
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
 
@@ -109,7 +111,18 @@ function EmptyPlaylist() {
   )
 }
 
-export default async function TagPage({
+export default async function TagPage(props: { searchParams: SearchParams }) {
+  const { result, timing } = await measure(() => renderTagPage(props))
+  console.log(`[server-timing] bookmarks page: ${timing}`)
+  return (
+    <>
+      {result}
+      <ServerTimingLog timing={timing} />
+    </>
+  )
+}
+
+async function renderTagPage({
   searchParams,
 }: {
   searchParams: SearchParams
