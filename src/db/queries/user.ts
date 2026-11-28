@@ -2,12 +2,13 @@ import { and, count, eq, inArray } from "drizzle-orm"
 import { db, type Session } from "../drizzle"
 import { bookmarks, users } from "../schema"
 import { auth0 } from "@/lib/auth0"
+import { timed } from "@/lib/server-timing"
 
 // IMPORTANT: This function should not take a db session as a parameter. We want
 // the `getSession` call to happen before we setup a database session, to make
 // any route calling this function opt-into dynamic rendering.
 export async function getUser() {
-  const session = await auth0.getSession()
+  const session = await timed("auth", () => auth0.getSession())
   if (!session) {
     return null
   }
