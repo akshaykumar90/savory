@@ -21,7 +21,6 @@ import {
   sql,
 } from "drizzle-orm"
 import { PgSelect } from "drizzle-orm/pg-core"
-import _ from "lodash"
 import { getDomain } from "tldts"
 import { Session } from "../drizzle"
 import { bookmarks, bookmarkTags, userTags } from "../schema"
@@ -41,7 +40,7 @@ export async function createBookmark(
   },
 ): Promise<Bookmark> {
   const { title, url, dateAdded, tags } = input
-  const uniqTags = _.uniq(tags)
+  const uniqTags = [...new Set(tags)]
   const lowerCaseTags = uniqTags.map((t) => t.toLowerCase())
   return await db.transaction(async (tx) => {
     const localTags = uniqTags.map((tag) => ({
@@ -65,7 +64,10 @@ export async function createBookmark(
       )
 
     // dbTags are preferred over localTags
-    const finalTags = _.unionBy(dbTags, localTags, "name")
+    const finalTags = [...dbTags, ...localTags].filter(
+      (tag, index, allTags) =>
+        allTags.findIndex(({ name }) => name === tag.name) === index,
+    )
 
     const bookmarkId = crypto.randomUUID()
 
@@ -386,7 +388,7 @@ export async function searchBookmarks(
     untagged,
   })
 
-  const searchFilter = sql`${bookmarks.search} @@ plainto_tsquery('english', ${query})`
+  const searchFilter = getSearchFilter(query)
   const queryFilters = and(...filters, cursorFilter, searchFilter)
 
   const limit_plus_one = limit + 1
@@ -454,11 +456,7 @@ export async function searchBookmarks(
       backwardQuery,
     ])
   } catch (error) {
-    // Handle plainto_tsquery errors for short queries that don't contain lexemes
-    if (
-      error instanceof Error &&
-      error.message.includes("doesn't contain lexemes")
-    ) {
+    if (isNoLexemesError(error)) {
       return {
         bookmarks: [],
         total: 0,
@@ -583,12 +581,26 @@ export async function getDrillDownTags(
   userId: string,
   tags: string[],
   site?: string,
+  query?: string,
 ) {
-  const dbTags = _.uniq(tags.map((tag) => tag.toLowerCase()))
+  const dbTags = [...new Set(tags.map((tag) => tag.toLowerCase()))]
 
   let sq
 
-  if (dbTags.length > 0) {
+  if (query) {
+    const [qb, filters] = buildBookmarksQuery({
+      qb: db
+        .select({
+          bookmarkId: bookmarks.id,
+        })
+        .from(bookmarks)
+        .$dynamic(),
+      userId,
+      site,
+      tags,
+    })
+    sq = qb.where(and(...filters, getSearchFilter(query))).as("sq")
+  } else if (dbTags.length > 0) {
     const filters: SQL[] = []
     filters.push(eq(userTags.ownerId, userId))
     // Only join the requested tags, then keep bookmarks that have all of them
@@ -625,18 +637,25 @@ export async function getDrillDownTags(
     return []
   }
 
-  return await db
-    .select({
-      displayName: userTags.displayName,
-      count: count(bookmarkTags.bookmarkId),
-    })
-    .from(bookmarkTags)
-    .innerJoin(sq, eq(bookmarkTags.bookmarkId, sq.bookmarkId))
-    .innerJoin(userTags, eq(userTags.id, bookmarkTags.tagId))
-    .where(dbTags.length > 0 ? not(inArray(userTags.name, dbTags)) : undefined)
-    .groupBy(userTags.id)
-    .having(gt(count(userTags.name), 1))
-    .orderBy(userTags.name)
+  try {
+    return await db
+      .select({
+        displayName: userTags.displayName,
+        count: count(bookmarkTags.bookmarkId),
+      })
+      .from(bookmarkTags)
+      .innerJoin(sq, eq(bookmarkTags.bookmarkId, sq.bookmarkId))
+      .innerJoin(userTags, eq(userTags.id, bookmarkTags.tagId))
+      .where(dbTags.length > 0 ? not(inArray(userTags.name, dbTags)) : undefined)
+      .groupBy(userTags.id)
+      .having(gt(count(userTags.name), 1))
+      .orderBy(userTags.name)
+  } catch (error) {
+    if (isNoLexemesError(error)) {
+      return []
+    }
+    throw error
+  }
 }
 
 export async function removeTag(
@@ -725,6 +744,17 @@ export async function getTagDisplayNames(
 ///////////////////////////////////////////////////////////////////////////////
 //// Helper Functions
 ///////////////////////////////////////////////////////////////////////////////
+
+function getSearchFilter(query: string) {
+  return sql`${bookmarks.search} @@ plainto_tsquery('english', ${query})`
+}
+
+// plainto_tsquery throws for short queries that don't contain lexemes
+function isNoLexemesError(error: unknown) {
+  return (
+    error instanceof Error && error.message.includes("doesn't contain lexemes")
+  )
+}
 
 async function updateSearchColumn(db: Session, bookmarkIds: string[]) {
   await db.transaction(async (tx) => {
@@ -853,7 +883,7 @@ function buildBookmarksQuery<T extends PgSelect>(args: {
     query = qb
       .innerJoin(bookmarkTags, eq(bookmarks.id, bookmarkTags.bookmarkId))
       .innerJoin(userTags, eq(userTags.id, bookmarkTags.tagId))
-    const dbTags = _.uniq(tags.map((tag) => tag.toLowerCase()))
+    const dbTags = [...new Set(tags.map((tag) => tag.toLowerCase()))]
     // The where clause with owner_id is needed for performance, to use the
     // `unique_owner_id_name` index on the user_tag table
     filters.push(eq(userTags.ownerId, userId))

@@ -1,143 +1,147 @@
-import _ from "lodash"
-import { useState } from "react"
-import TagButton from "./tag-button"
+"use client"
+
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
+import { cleanTagName, isSameTag, lookupTags } from "@/lib/tag-lookup"
 import useBookmarkTags from "@/lib/use-bookmark-tags"
+import { cn } from "cn"
+import { PlusIcon } from "lucide-react"
+import { useState } from "react"
+
+// Most rows to show in the list, including the one to create a tag
+const MAX_ITEMS = 3
 
 type EditTagsProps = {
   bookmarkId: string | string[]
   pageTags?: string[]
+  inputRef?: React.Ref<HTMLInputElement>
+  autoFocus?: boolean
 }
 
-const CASE_SENSITIVE_TAGS = false
-type TagCount = [string, number]
-
-function lookup(tags: TagCount[], query: string): string[] {
-  const searchQuery = CASE_SENSITIVE_TAGS ? query : query.toLowerCase()
-
-  let searchResults: TagCount[] = []
-
-  for (const [tag, freq] of tags) {
-    const candidate = CASE_SENSITIVE_TAGS ? tag : tag.toLowerCase()
-    if (candidate.startsWith(searchQuery)) {
-      searchResults.push([tag, freq] as const)
-    }
-  }
-
-  // Sort the search results by decreasing tag frequency
-  searchResults.sort(([, freq1], [, freq2]) => {
-    return -(freq1 - freq2)
-  })
-
-  return searchResults.map(([tag]) => tag)
-}
-
-function tagsWithAccentBit(allTags: string[], pageTags: string[]) {
-  let result = pageTags
-    .filter((t) => allTags.includes(t))
-    .map((t) => ({ name: t, accented: true }))
-  result = result.concat(
-    allTags
-      .filter((t) => !pageTags.includes(t))
-      .map((t) => ({ name: t, accented: false }))
-  )
-  return result
-}
-
-export default function EditTags({ bookmarkId, pageTags }: EditTagsProps) {
+export default function EditTags({
+  bookmarkId,
+  pageTags = [],
+  inputRef,
+  autoFocus,
+}: EditTagsProps) {
   const bookmarkIds = Array.isArray(bookmarkId) ? bookmarkId : [bookmarkId]
 
-  const [newTag, setNewTag] = useState("")
+  const [inputValue, setInputValue] = useState("")
 
-  let {
+  const {
     tags: bookmarkTags,
-    allTags,
+    allTags = [],
     addTag,
     removeTag,
+    hasError,
   } = useBookmarkTags(bookmarkIds)
 
-  const tags = tagsWithAccentBit(bookmarkTags, pageTags ?? [])
+  const isPageTag = (tag: string) =>
+    pageTags.some((pageTag) => isSameTag(pageTag, tag))
 
-  const handleAddTag = (tagName: string) => {
-    setNewTag("")
-    if (tagName && !bookmarkTags.includes(tagName)) {
-      addTag({ name: tagName, bookmarkIds })
+  // Show the tags that the page is filtered by first
+  const tags = [
+    ...bookmarkTags.filter(isPageTag),
+    ...bookmarkTags.filter((tag) => !isPageTag(tag)),
+  ]
+
+  const query = cleanTagName(inputValue)
+  const isNewTag =
+    query !== "" &&
+    ![...allTags.map(([tag]) => tag), ...bookmarkTags].some((tag) =>
+      isSameTag(tag, query)
+    )
+  // Tags that are already added are shown as chips. Leaving them out of the list
+  // also makes sure that picking a suggestion never removes a tag.
+  const matches = lookupTags(
+    allTags.filter(([tag]) => !bookmarkTags.includes(tag)),
+    query,
+    isNewTag ? MAX_ITEMS - 1 : MAX_ITEMS
+  )
+  const items = isNewTag ? [...matches, query] : matches
+
+  const handleValueChange = (
+    newTags: string[],
+    { reason }: { reason: string }
+  ) => {
+    // The combobox can clear its value on Escape, which would delete every tag
+    if (reason === "escape-key") {
+      return
     }
-  }
-
-  let placeholder = ""
-  let tagSuggestion = ""
-  if (newTag && allTags) {
-    let candidates = lookup(allTags, newTag)
-
-    // Remove existing tags from autocomplete candidates
-    _.pullAll(candidates, bookmarkTags)
-
-    if (candidates.length) {
-      tagSuggestion = candidates[0]
-      let suggestion = tagSuggestion.split("")
-      let userInput = newTag.split("")
-      userInput.forEach((letter, key) => {
-        if (letter !== suggestion[key]) {
-          suggestion[key] = letter
-        }
-      })
-      placeholder = suggestion.join("")
-    }
+    setInputValue("")
+    newTags
+      .filter((name) => !bookmarkTags.includes(name))
+      .forEach((name) => addTag({ name, bookmarkIds }))
+    bookmarkTags
+      .filter((name) => !newTags.includes(name))
+      .forEach((name) => removeTag({ name, bookmarkIds }))
   }
 
   return (
-    <div className="overflow-hidden rounded-lg bg-white shadow-lg ring-1 ring-black ring-opacity-5">
-      <div className="divide-y divide-gray-200">
-        <div className="flex flex-wrap gap-2 px-4 py-4 sm:px-6">
-          {tags.length === 0 && <span>No tags</span>}
+    <Combobox
+      multiple
+      inline
+      open
+      autoHighlight
+      items={items}
+      filter={null}
+      value={tags}
+      onValueChange={handleValueChange}
+      inputValue={inputValue}
+      onInputValueChange={setInputValue}
+    >
+      <div className="p-2">
+        <ComboboxChips className="min-h-9">
           {tags.map((tag) => (
-            <TagButton
-              key={tag.name}
-              name={tag.name}
-              showRemove={true}
-              accented={tag.accented}
-              onClick={() => removeTag({ name: tag.name, bookmarkIds })}
-            />
+            <ComboboxChip
+              key={tag}
+              aria-label={tag}
+              className={cn(
+                isPageTag(tag) && "bg-accent text-accent-foreground"
+              )}
+            >
+              {tag}
+            </ComboboxChip>
           ))}
-        </div>
-        <div className="px-4 py-5 sm:p-6">
-          <div className="relative flex">
-            <label htmlFor="add-tag" className="sr-only">
-              Add tag
-            </label>
-            <input
-              type="text"
-              tabIndex={-1}
-              placeholder={placeholder}
-              className="block w-full rounded-md border-gray-300 bg-white shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-            />
-            <input
-              type="text"
-              tabIndex={1}
-              autoComplete="off"
-              name="add-tag"
-              id="add-tag"
-              value={newTag}
-              className="absolute top-0 left-0 block w-full rounded-md border-gray-300 bg-transparent text-default shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-              onChange={(e) => setNewTag(e.target.value)}
-              onKeyUp={(e) => {
-                if (e.key === "Enter") {
-                  let cleanedTagName = newTag.trim().replace(/\s+/g, " ")
-                  handleAddTag(cleanedTagName)
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Tab") {
-                  e.preventDefault()
-                  const tagToAdd = tagSuggestion.length ? tagSuggestion : newTag
-                  let cleanedTagName = tagToAdd.trim().replace(/\s+/g, " ")
-                  handleAddTag(cleanedTagName)
-                }
-              }}
-            />
-          </div>
-        </div>
+          <ComboboxChipsInput
+            ref={inputRef}
+            autoFocus={autoFocus}
+            aria-label="Add a tag"
+            placeholder={tags.length > 0 ? "Add a tag" : "Search or add a tag"}
+            className="h-6 min-w-24 bg-transparent px-1 text-base placeholder:text-muted-foreground md:text-sm"
+          />
+        </ComboboxChips>
+        {query !== "" && items.length === 0 && (
+          <p className="px-1 pt-2 text-xs text-muted-foreground">
+            This tag is already added.
+          </p>
+        )}
+        {hasError && (
+          <p role="alert" className="px-1 pt-2 text-xs text-destructive">
+            Couldn&apos;t save that change. Please try again.
+          </p>
+        )}
       </div>
-    </div>
+      <ComboboxList className="border-t data-empty:border-t-0">
+        {(tag: string) => (
+          <ComboboxItem key={tag} value={tag} className="py-1.5 pl-2">
+            {isNewTag && tag === query ? (
+              <>
+                <PlusIcon />
+                <span className="truncate">Create &ldquo;{tag}&rdquo;</span>
+              </>
+            ) : (
+              <span className="truncate">{tag}</span>
+            )}
+          </ComboboxItem>
+        )}
+      </ComboboxList>
+    </Combobox>
   )
 }

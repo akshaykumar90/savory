@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { useTRPC } from "./trpc"
 
@@ -17,6 +18,10 @@ function uniqueTagsPickLastOccurrence(tags: string[]) {
 export default function useBookmarkTags(bookmarkIds: string[]) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+
+  // The mutations only report on their latest call, which would hide the failure
+  // of an earlier one
+  const [hasError, setHasError] = useState(false)
 
   const bookmarkTags = bookmarkIds
     .map((id) => {
@@ -50,12 +55,37 @@ export default function useBookmarkTags(bookmarkIds: string[]) {
 
   const tagsQueryKey = trpc.tags.getTagsCount.queryKey()
 
+  // Undo only the change that failed. Other tags may have been changed since then.
+  const undoTagChange = (id: string, name: string, oldTags: string[]) => {
+    queryClient.setQueryData(
+      trpc.bookmarks.get.queryKey({ id }),
+      (bookmark) => {
+        if (!bookmark) {
+          return bookmark
+        }
+        const otherTags = bookmark.tags.filter((tag) => tag !== name)
+        if (!oldTags.includes(name)) {
+          return { ...bookmark, tags: otherTags }
+        }
+        // Put the tag back in its old position
+        return {
+          ...bookmark,
+          tags: [
+            ...oldTags.filter((tag) => tag === name || otherTags.includes(tag)),
+            ...otherTags.filter((tag) => !oldTags.includes(tag)),
+          ],
+        }
+      }
+    )
+  }
+
   const { mutate: addTag } = useMutation(
     trpc.tags.addTag.mutationOptions({
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: tagsQueryKey })
       },
       onMutate: ({ name: newTag }: { name: string }) => {
+        setHasError(false)
         let oldValues = []
         for (const id of bookmarkIds) {
           const queryKey = trpc.bookmarks.get.queryKey({ id })
@@ -73,12 +103,10 @@ export default function useBookmarkTags(bookmarkIds: string[]) {
         }
         return { oldValues }
       },
-      onError: (err, newTag, context) => {
-        context?.oldValues.forEach((oldValue) => {
-          queryClient.setQueryData(
-            trpc.bookmarks.get.queryKey({ id: oldValue.id }),
-            oldValue
-          )
+      onError: (_error, { name }, context) => {
+        setHasError(true)
+        context?.oldValues.forEach(({ id, tags: oldTags }) => {
+          undoTagChange(id, name, oldTags)
         })
       },
     })
@@ -90,6 +118,7 @@ export default function useBookmarkTags(bookmarkIds: string[]) {
         queryClient.invalidateQueries({ queryKey: tagsQueryKey })
       },
       onMutate: ({ name: tagToRemove }: { name: string }) => {
+        setHasError(false)
         let oldValues = []
         for (const id of bookmarkIds) {
           const queryKey = trpc.bookmarks.get.queryKey({ id })
@@ -105,12 +134,10 @@ export default function useBookmarkTags(bookmarkIds: string[]) {
         }
         return { oldValues }
       },
-      onError: (err, newTag, context) => {
-        context?.oldValues.forEach((oldValue) => {
-          queryClient.setQueryData(
-            trpc.bookmarks.get.queryKey({ id: oldValue.id }),
-            oldValue
-          )
+      onError: (_error, { name }, context) => {
+        setHasError(true)
+        context?.oldValues.forEach(({ id, tags: oldTags }) => {
+          undoTagChange(id, name, oldTags)
         })
       },
     })
@@ -121,5 +148,6 @@ export default function useBookmarkTags(bookmarkIds: string[]) {
     allTags,
     addTag,
     removeTag,
+    hasError,
   }
 }

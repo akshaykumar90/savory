@@ -22,7 +22,7 @@ export default async function TagsPage() {
   } catch (error) {
     const wrappedError =
       error instanceof Error ? error : new Error(JSON.stringify(error))
-    return <ErrorScreen error={wrappedError} />
+    return <ErrorScreen message={wrappedError.message} />
   }
 
   return (

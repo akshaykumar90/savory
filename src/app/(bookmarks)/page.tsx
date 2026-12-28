@@ -12,20 +12,25 @@ import {
   QueryClient,
 } from "@tanstack/react-query"
 import { Metadata } from "next"
-import Image from "next/image"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import emptyArt from "../../assets/reflecting.png"
 import { trpc } from "../trpc-server"
 import BookmarkRow from "./bookmark-row"
-import DrillDownCard from "./drill-down-card"
+import EmptyState from "./empty-state"
 import ErrorScreen from "./error-screen"
-import PaginationCard from "./pagination-card"
+import FilterBar from "./filter-bar"
+import Pagination from "./pagination"
 import { RefreshOnFocus } from "./refresh-on-focus"
+import SelectionBar from "./selection-bar"
 import { WaitForMutations } from "./wait-for-mutations"
 import { getUser } from "@/db/queries/user"
 import { db } from "@/db/drizzle"
 import { measure } from "@/lib/server-timing"
 import { ServerTimingLog } from "@/components/server-timing-log"
+import { buttonVariants } from "@/components/ui/button"
+
+const mktSiteUrl = process.env.NEXT_PUBLIC_MKT_SITE_URL
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
 
@@ -71,31 +76,9 @@ export async function generateMetadata({
   }
 }
 
-function EmptyState({
-  title,
-  children,
-}: {
-  title: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="py-16 px-4 text-center sm:px-6 lg:px-8">
-      <Image
-        className="mx-auto w-3/4 opacity-75 sm:w-1/2"
-        src={emptyArt}
-        alt=""
-        width="400"
-        height="326"
-      />
-      <h3 className="mt-10 text-sm font-medium text-gray-900">{title}</h3>
-      <p className="mt-1 text-sm text-gray-500">{children}</p>
-    </div>
-  )
-}
-
 function EmptyReading() {
   return (
-    <EmptyState title="Your reading list is empty.">
+    <EmptyState art={emptyArt} title="Your reading list is empty.">
       Add the &quot;reading&quot; tag to any saved item and it will show up
       here!
     </EmptyState>
@@ -104,7 +87,7 @@ function EmptyReading() {
 
 function EmptyPlaylist() {
   return (
-    <EmptyState title="Your playlist is empty.">
+    <EmptyState art={emptyArt} title="Your playlist is empty.">
       Add the &quot;playlist&quot; tag to any saved item and it will show up
       here!
     </EmptyState>
@@ -185,10 +168,11 @@ async function renderTagPage({
           query,
           cursor: searchCursor,
         }),
-        getDrillDownTags(db, user.id, tags, site),
+        getDrillDownTags(db, user.id, tags, site, query),
       ])
       tagsResponse = arr[0]
       bookmarksResponse = arr[1]
+      drillDownTagsResponse = arr[2]
     } else if (tags.length || site) {
       // Tag page
       let bookmarksCursor: Date | undefined
@@ -227,7 +211,7 @@ async function renderTagPage({
   } catch (error) {
     const wrappedError =
       error instanceof Error ? error : new Error(JSON.stringify(error))
-    return <ErrorScreen error={wrappedError} />
+    return <ErrorScreen message={wrappedError.message} />
   }
 
   if (bookmarksResponse.total === 0) {
@@ -248,56 +232,115 @@ async function renderTagPage({
 
   queryClient.setQueryData(trpc.tags.getTagsCount.queryKey(), tagsResponse)
 
-  const drillTags = (drillDownTagsResponse ?? [])
+  const numTotal = bookmarksResponse.total
+
+  // Bookmarks can't be filtered by both "untagged" and a tag
+  const drillTags = (untagged ? [] : (drillDownTagsResponse ?? []))
     // Sort the search results by decreasing tag frequency
     .sort(({ count: freq1 }, { count: freq2 }) => {
       return -(freq1 - freq2)
     })
     .map((tag) => tag.displayName)
 
-  const numTotal = bookmarksResponse.total
+  const suggestUntagged =
+    !!site && tags.length === 0 && !untagged && numTotal > 0
 
   // Get user's preferred display names for tags
   const tagDisplayNames =
     tags.length > 0 ? await getTagDisplayNames(db, user.id, tags) : []
 
-  let message: string
-  let hasUntagged = false
+  const hasFilters = tags.length > 0 || !!site || !!query || untagged
 
-  if (numTotal === 0) {
-    message = "Nothing to see here"
-  } else {
-    const itemsStr = numTotal > 1 ? "bookmarks" : "bookmark"
-    if (tagDisplayNames.length > 0) {
-      message = `${numTotal} ${itemsStr} in ${tagDisplayNames.join(", ")}`
-    } else if (site) {
-      message = `${numTotal} ${itemsStr} in ${site}`
-      hasUntagged = true
-    } else {
-      message = `${numTotal} ${itemsStr}`
-    }
+  let heading = "Bookmarks"
+  if (query) {
+    heading = "Search results"
+  } else if (tagDisplayNames.length > 0) {
+    heading = tagDisplayNames.join(", ")
+  } else if (site) {
+    heading = site
+  } else if (untagged) {
+    heading = "Untagged"
   }
 
-  const { nextCursor, prevCursor } = bookmarksResponse
+  const nextCursor =
+    bookmarksResponse.nextCursor && encodeCursor(bookmarksResponse.nextCursor)
+  const prevCursor =
+    bookmarksResponse.prevCursor && encodeCursor(bookmarksResponse.prevCursor)
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <div className="flex flex-col">
-        <PaginationCard
-          showClearFiltersButton={tags.length > 0 || !!site || !!query}
-          message={message}
-          nextCursor={nextCursor && encodeCursor(nextCursor)}
-          prevCursor={prevCursor && encodeCursor(prevCursor)}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold tracking-tight">
+            {heading}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {numTotal.toLocaleString("en-US")}{" "}
+            {numTotal === 1 ? "bookmark" : "bookmarks"}
+          </p>
+        </div>
+        <Pagination
+          label="Pagination"
+          nextCursor={nextCursor}
+          prevCursor={prevCursor}
         />
-        {(drillTags.length > 0 || hasUntagged) && (
-          <DrillDownCard tags={drillTags} showUntagged={hasUntagged} />
-        )}
-        <ul className="flex flex-col">
-          {bookmarksResponse.bookmarks.map((bookmark) => (
-            <BookmarkRow key={bookmark.id} bookmarkId={bookmark.id} />
-          ))}
-        </ul>
       </div>
+      <div className="mt-4 empty:hidden">
+        <FilterBar
+          // Collapse the suggestions again when the filters change
+          key={JSON.stringify([tags, site, query, untagged])}
+          tagDisplayNames={tagDisplayNames}
+          suggestedTags={drillTags}
+          suggestUntagged={suggestUntagged}
+        />
+      </div>
+      {numTotal > 0 ? (
+        <>
+          <ul className="-mx-3 mt-4">
+            {bookmarksResponse.bookmarks.map((bookmark) => (
+              <BookmarkRow key={bookmark.id} bookmarkId={bookmark.id} />
+            ))}
+          </ul>
+          <div className="mt-6 flex justify-center">
+            <Pagination
+              label="Pagination, bottom"
+              nextCursor={nextCursor}
+              prevCursor={prevCursor}
+              showLabels
+            />
+          </div>
+        </>
+      ) : hasFilters ? (
+        <EmptyState
+          art={emptyArt}
+          title="No bookmarks found."
+          action={
+            <Link href="/" className={buttonVariants({ size: "lg" })}>
+              View all bookmarks
+            </Link>
+          }
+        >
+          Try a different search or remove a filter.
+        </EmptyState>
+      ) : (
+        <EmptyState
+          art={emptyArt}
+          title="You have no bookmarks yet."
+          action={
+            <a
+              href={`${mktSiteUrl}/getting-started`}
+              target="_blank"
+              rel="noopener"
+              className={buttonVariants({ size: "lg" })}
+            >
+              Get started
+            </a>
+          }
+        >
+          Everything you save with Savory will show up here.
+        </EmptyState>
+      )}
+      <SelectionBar />
       <RefreshOnFocus />
       <WaitForMutations />
     </HydrationBoundary>

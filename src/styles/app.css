@@ -1,30 +1,157 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
 
-.theme-light {
-  --color-bg-default: white;
-  --color-grey-100: #e6f2f9;
-  --color-grey-200: #d7e8f3;
-  --color-grey-300: #bfd5e5;
-  --color-grey-400: #99b2c7;
-  --color-grey: #5e7388;
-  --color-grey-600: #233449;
-  --color-grey-700: #0d1727;
-  --color-grey-800: #050a15;
-  --color-grey-900: #02050b;
-  --color-primary: #0988ca;
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Variants and utilities that the components in src/components/ui expect. Copied
+  from `shadcn/tailwind.css` to avoid depending on the whole shadcn CLI package.
+*/
+@custom-variant data-open {
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
 }
-.theme-dark {
-  --color-bg-default: #0d1727;
-  --color-grey-100: #233449;
-  --color-grey-200: #5e7388;
-  --color-grey-300: #99b2c7;
-  --color-grey-400: #bfd5e5;
-  --color-grey: #d7e8f3;
-  --color-grey-600: #5e7388;
-  --color-grey-700: #99b2c7;
-  --color-grey-800: #bfd5e5;
-  --color-grey-900: #d7e8f3;
-  --color-primary: #31bae3;
+@custom-variant data-closed {
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-checked {
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+/*
+  A text field has focus on a touch screen, so the keyboard is probably open.
+  Safari on iPhone lets elements fixed to the bottom float over the page then.
+*/
+@custom-variant typing {
+  @media (pointer: coarse) {
+    body:has(input:not([type="checkbox"]):focus) & {
+      @slot;
+    }
+  }
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+:root {
+  color-scheme: light;
+
+  --background: #ffffff;
+  --foreground: #14202b;
+  --popover: #ffffff;
+  --popover-foreground: #14202b;
+  --primary: #0474b0;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f6;
+  --secondary-foreground: #3b4a58;
+  --muted: #f3f6f9;
+  --muted-foreground: #5b6876;
+  --accent: #eaf4fb;
+  --accent-foreground: #075985;
+  --destructive: #c62828;
+  --border: #e3e9ef;
+  --input: #cbd5df;
+  --ring: #0988ca;
+  --sidebar: #f8fafc;
+  --radius: 0.625rem;
+
+  --sidebar-width: calc(15rem + env(safe-area-inset-left, 0px));
+  /* Space taken up by the navigation at the bottom of the screen on phones */
+  --tab-bar-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+
+  @media (width >= 48rem) {
+    --tab-bar-height: 0px;
+  }
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #0e161e;
+  --foreground: #e6edf3;
+  --popover: #172230;
+  --popover-foreground: #e6edf3;
+  --primary: #4db3ea;
+  --primary-foreground: #06141d;
+  --secondary: #1f2c3a;
+  --secondary-foreground: #c3d0dc;
+  --muted: #18232e;
+  --muted-foreground: #93a3b3;
+  --accent: #17344a;
+  --accent-foreground: #a9dbf8;
+  --destructive: #ff8a80;
+  --border: #22303d;
+  --input: #34465a;
+  --ring: #4db3ea;
+  --sidebar: #0b1219;
+}
+
+@theme inline {
+  --font-sans:
+    var(--font-geist), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply relative bg-background font-sans text-foreground antialiased;
+    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }

@@ -1,57 +1,112 @@
 "use client"
 
-import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { getTopTags } from "@/lib/top-tags"
 import Link from "next/link"
+import { useState } from "react"
 
 type TagCount = [string, number]
+type SortOrder = "name" | "count"
 
-export default function TagFilter(props: {
-  tags: TagCount[]
-}) {
-  const tags = props.tags
+const sortOptions: { value: SortOrder; label: string }[] = [
+  { value: "name", label: "A–Z" },
+  { value: "count", label: "Most used" },
+]
+
+export default function TagFilter({ tags }: { tags: TagCount[] }) {
   const [filterValue, setFilterValue] = useState("")
-  const [filteredTags, setFilteredTags] = useState<TagCount[]>(tags)
+  const [sortOrder, setSortOrder] = useState<SortOrder>("name")
+
+  const topTags = getTopTags(tags)
+  const filteredTags = tags.filter(([name]) =>
+    name.toLowerCase().includes(filterValue.trim().toLowerCase())
+  )
+  if (sortOrder === "count") {
+    // Tags are already sorted by name
+    filteredTags.sort(([, a], [, b]) => b - a)
+  }
 
   return (
     <>
-      <div className="border-b border-gray-200 bg-white p-4">
-        <div className="-ml-4 -mt-2 flex flex-nowrap items-center justify-between">
-          <div className="ml-4 mt-2 flex-shrink-0">
-            <input
-              type="text"
-              value={filterValue}
-              onChange={(e) => {
-                const value = e.target.value
-                setFilterValue(value)
-                const filtered = tags.filter(([name]) =>
-                  name.toLowerCase().includes(value.toLowerCase())
-                )
-                setFilteredTags(filtered)
-              }}
-              autoComplete="off"
-              name="filter-tags"
-              id="filter-tags"
-              className="block w-full rounded-md border-gray-300 bg-transparent text-default shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-              placeholder="Filter tags&hellip;"
-            />
-          </div>
-          <div className="ml-4 mt-2">
-            <h3 className="text-lg font-medium leading-6 text-gray-900">
-              {filteredTags.length}
-            </h3>
-          </div>
+      <h1 className="text-xl font-semibold tracking-tight">Tags</h1>
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {filteredTags.length.toLocaleString("en-US")}{" "}
+        {filteredTags.length === 1 ? "tag" : "tags"}
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Input
+          type="text"
+          value={filterValue}
+          onChange={(e) => setFilterValue(e.target.value)}
+          autoComplete="off"
+          name="filter-tags"
+          id="filter-tags"
+          aria-label="Filter tags"
+          placeholder="Filter tags&hellip;"
+          className="h-9 min-w-40 flex-1 pointer-coarse:h-11"
+        />
+        <div
+          role="group"
+          aria-label="Sort tags"
+          className="flex gap-0.5 rounded-lg bg-muted p-0.5"
+        >
+          {sortOptions.map(({ value, label }) => (
+            <Button
+              key={value}
+              variant="ghost"
+              aria-pressed={sortOrder === value}
+              onClick={() => setSortOrder(value)}
+              className="text-muted-foreground pointer-coarse:h-10 pointer-coarse:px-3.5 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+            >
+              {label}
+            </Button>
+          ))}
         </div>
       </div>
-      <ul role="list">
+      {/* Saves scrolling through the long list on phones */}
+      {topTags.length > 0 && filterValue === "" && sortOrder === "name" && (
+        <section className="mt-5 md:hidden">
+          <h2 className="text-sm font-medium text-muted-foreground">
+            Top tags
+          </h2>
+          <ul role="list" className="mt-2 flex flex-wrap gap-2">
+            {topTags.map(([name]) => (
+              <li key={name} className="max-w-full">
+                <Link
+                  href={{ pathname: "/", query: { name } }}
+                  prefetch={false}
+                  className="flex h-11 items-center rounded-full bg-secondary px-4 text-sm font-medium text-secondary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:opacity-70"
+                >
+                  <span className="truncate">{name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {filteredTags.length === 0 && (
+        <p className="py-16 text-center text-sm text-muted-foreground">
+          {tags.length === 0
+            ? "Tags you add to your bookmarks will show up here."
+            : "No tags match your filter."}
+        </p>
+      )}
+      <ul
+        role="list"
+        className="-mx-3 mt-4 grid gap-x-2 sm:grid-cols-2 lg:grid-cols-3"
+      >
         {filteredTags.map(([name, count]) => (
-          <li key={name}>
+          <li key={name} className="min-w-0">
             <Link
               href={{ pathname: "/", query: { name } }}
               prefetch={false}
-              className="flex w-full flex-row justify-between rounded-lg p-4 text-gray-900 hover:bg-gray-50 hover:text-primary"
+              className="flex h-10 items-center justify-between gap-3 rounded-lg px-3 text-sm pointer-coarse:h-12 pointer-coarse:text-base transition-colors outline-none hover:bg-muted hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              <span className="line-clamp-1">{name}</span>
-              <span>{count}</span>
+              <span className="truncate">{name}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {count.toLocaleString("en-US")}
+              </span>
             </Link>
           </li>
         ))}

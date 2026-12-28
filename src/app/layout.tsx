@@ -1,7 +1,7 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import "@/styles/app.css"
-import ScrollObserver from "@/components/scroll-observer"
-import { Inter } from "next/font/google"
+import { ThemeProvider } from "next-themes"
+import { Geist } from "next/font/google"
 
 export const metadata: Metadata = {
   title: "Savory",
@@ -12,10 +12,16 @@ export const metadata: Metadata = {
   ],
 }
 
-const inter = Inter({
+export const viewport: Viewport = {
+  // Draw behind the home indicator and the notch of phones. Elements at the edges
+  // of the screen need to add the safe area insets.
+  viewportFit: "cover",
+}
+
+const geist = Geist({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-geist",
 })
 
 export default function RootLayout({
@@ -24,13 +30,17 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
-      <body
-        data-scroll="false"
-        className={`theme-light bg-default ${inter.variable} font-sans text-base text-default group`}
-      >
-        <ScrollObserver />
-        {children}
+    // next-themes sets the theme class on <html> before React hydrates
+    <html lang="en" className={geist.variable} suppressHydrationWarning>
+      <body>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   )
