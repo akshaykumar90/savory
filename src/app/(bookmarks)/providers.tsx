@@ -1,5 +1,6 @@
 "use client"
 
+import { Toaster } from "@/components/ui/toast"
 import type { AppRouter } from "@/crud/routers/_app"
 import { TRPCProvider } from "@/lib/trpc"
 import {
@@ -49,7 +50,9 @@ export default function Providers({
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <JotaiProvider>{children}</JotaiProvider>
+        <JotaiProvider>
+          <Toaster>{children}</Toaster>
+        </JotaiProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
