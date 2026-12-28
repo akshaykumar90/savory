@@ -3,11 +3,14 @@ import { db, type Session } from "../drizzle"
 import { bookmarks, users } from "../schema"
 import { auth0 } from "@/lib/auth0"
 import { timed } from "@/lib/server-timing"
+import { cache } from "react"
 
 // IMPORTANT: This function should not take a db session as a parameter. We want
 // the `getSession` call to happen before we setup a database session, to make
 // any route calling this function opt-into dynamic rendering.
-export async function getUser() {
+//
+// Cached per request because both the layout and the page need the user.
+export const getUser = cache(async function getUser() {
   const session = await timed("auth", () => auth0.getSession())
   if (!session) {
     return null
@@ -30,7 +33,7 @@ export async function getUser() {
   }
 
   return user
-}
+})
 
 export async function userHasAccess(
   db: Session,
