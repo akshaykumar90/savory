@@ -1,100 +1,119 @@
 "use client"
 
-import useDeleteBookmarks from "@/lib/use-delete-bookmarks"
-import { removeMultipleFromSelectionAtom } from "@/stores/selection"
 import {
-  Dialog,
-  DialogBackdrop,
-  DialogPanel,
-  DialogTitle,
-} from "@headlessui/react"
-import { ExclamationTriangleIcon } from "@heroicons/react/24/outline"
-import { useAtom } from "jotai"
-import { useState } from "react"
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/drawer"
+import { useTRPC } from "@/lib/trpc"
+import useDeleteBookmarks from "@/lib/use-delete-bookmarks"
+import usePopupState from "@/lib/use-popup-state"
+import useTouchLayout from "@/lib/use-touch-layout"
+import { selectedBookmarkIdsAtom } from "@/stores/selection"
+import { useQueryClient } from "@tanstack/react-query"
+import { useResetAtom } from "jotai/utils"
+import { useRef } from "react"
 
 export default function DeleteBookmarks({
   bookmarkId,
-  className,
-  children,
+  trigger,
 }: {
   bookmarkId: string | string[]
-  className?: string
-  children: React.ReactNode
+  trigger: React.ReactElement
 }) {
-  const [, removeFromSelection] = useAtom(removeMultipleFromSelectionAtom)
-  const [isOpen, setIsOpen] = useState(false)
+  const trpc = useTRPC()
+  const queryClient = useQueryClient()
+  const clearSelection = useResetAtom(selectedBookmarkIdsAtom)
+  const { isOpen, setIsOpen, onOpenChange, finalFocus } = usePopupState()
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const { mutate: deleteBookmarks } = useDeleteBookmarks()
+  const isTouchLayout = useTouchLayout()
 
   const bookmarkIds = Array.isArray(bookmarkId) ? bookmarkId : [bookmarkId]
+  const isMultiple = bookmarkIds.length > 1
+  const bookmark = queryClient.getQueryData(
+    trpc.bookmarks.get.queryKey({ id: bookmarkIds[0] })
+  )
+
+  const title = isMultiple
+    ? `Delete ${bookmarkIds.length} bookmarks?`
+    : "Delete bookmark?"
+  const description = isMultiple
+    ? "The selected bookmarks will be permanently deleted."
+    : `“${bookmark?.title || bookmark?.url}” will be permanently deleted.`
+
+  const handleDelete = () => {
+    deleteBookmarks({ bookmarkIds })
+    clearSelection()
+    setIsOpen(false)
+  }
+
+  if (isTouchLayout) {
+    return (
+      <Drawer open={isOpen} onOpenChange={onOpenChange}>
+        <DrawerTrigger render={trigger} />
+        <DrawerContent
+          role="alertdialog"
+          initialFocus={cancelRef}
+          finalFocus={finalFocus}
+        >
+          <div className="grid gap-1.5 px-6 pt-3 pb-6 text-center">
+            <DrawerTitle>{title}</DrawerTitle>
+            <DrawerDescription className="line-clamp-4 text-balance wrap-anywhere">
+              {description}
+            </DrawerDescription>
+          </div>
+          <div className="grid gap-2 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+            <Button
+              className="h-12 bg-destructive text-base text-background hover:bg-destructive/90"
+              onClick={handleDelete}
+            >
+              Delete
+            </Button>
+            <DrawerClose
+              ref={cancelRef}
+              render={<Button variant="secondary" className="h-12 text-base" />}
+            >
+              Cancel
+            </DrawerClose>
+          </div>
+        </DrawerContent>
+      </Drawer>
+    )
+  }
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className={className}
-      >
-        {children}
-      </button>
-      <Dialog
-        open={isOpen}
-        onClose={() => setIsOpen(false)}
-        className="relative z-30"
-      >
-        <DialogBackdrop
-          transition
-          className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity data-[closed]:opacity-0 data-[enter]:duration-300 data-[leave]:duration-200 data-[enter]:ease-out data-[leave]:ease-in"
-        />
-
-        <div className="fixed inset-0 z-10 w-screen overflow-y-auto">
-          <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <DialogPanel
-              transition
-              className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all data-[closed]:translate-y-4 data-[closed]:opacity-0 data-[enter]:duration-300 data-[leave]:duration-200 data-[enter]:ease-out data-[leave]:ease-in sm:my-8 sm:w-full sm:max-w-lg sm:p-6 data-[closed]:sm:translate-y-0 data-[closed]:sm:scale-95"
-            >
-              <div className="sm:flex sm:items-start">
-                <div className="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
-                  <ExclamationTriangleIcon
-                    aria-hidden="true"
-                    className="h-6 w-6 text-red-600"
-                  />
-                </div>
-                <div className="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                  <DialogTitle
-                    as="h3"
-                    className="text-base font-semibold leading-6 text-gray-900"
-                  >
-                    {bookmarkIds.length > 1
-                      ? `Delete ${bookmarkIds.length} bookmarks?`
-                      : "Delete bookmark?"}
-                  </DialogTitle>
-                </div>
-              </div>
-              <div className="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                <button
-                  type="button"
-                  data-autofocus
-                  onClick={() => {
-                    deleteBookmarks({ bookmarkIds })
-                    removeFromSelection(bookmarkIds)
-                    setIsOpen(false)
-                  }}
-                  className="inline-flex w-full justify-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm"
-                >
-                  Delete
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="mt-3 inline-flex w-full justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-base font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 sm:mt-0 sm:w-auto sm:text-sm"
-                >
-                  Cancel
-                </button>
-              </div>
-            </DialogPanel>
-          </div>
-        </div>
-      </Dialog>
-    </>
+    <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
+      <AlertDialogTrigger render={trigger} />
+      <AlertDialogContent initialFocus={cancelRef} finalFocus={finalFocus}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription className="line-clamp-4 wrap-anywhere">
+            {description}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={cancelRef}>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={handleDelete}>
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

@@ -3,26 +3,15 @@ import { atomWithReset } from "jotai/utils"
 
 export const selectedBookmarkIdsAtom = atomWithReset<Set<string>>(new Set([]))
 
-export const addToSelectionAtom = atom(null, (get, set, update: string) => {
-  set(selectedBookmarkIdsAtom, (prev) => new Set([...prev, update]))
-})
-
-export const removeFromSelectionAtom = atom(
+export const toggleSelectionAtom = atom(
   null,
   (get, set, bookmarkId: string) => {
-    set(
-      selectedBookmarkIdsAtom,
-      (prev) => new Set([...prev].filter((x) => x !== bookmarkId))
-    )
-  }
-)
-
-export const removeMultipleFromSelectionAtom = atom(
-  null,
-  (get, set, bookmarkIds: string[]) => {
-    set(
-      selectedBookmarkIdsAtom,
-      (prev) => new Set([...prev].filter((x) => !bookmarkIds.includes(x)))
-    )
+    set(selectedBookmarkIdsAtom, (prev) => {
+      const bookmarkIds = new Set(prev)
+      if (!bookmarkIds.delete(bookmarkId)) {
+        bookmarkIds.add(bookmarkId)
+      }
+      return bookmarkIds
+    })
   }
 )
