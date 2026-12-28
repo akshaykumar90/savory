@@ -29,6 +29,12 @@ function App() {
   )
 }
 
+// The popup follows the system theme
+document.documentElement.classList.toggle(
+  "dark",
+  window.matchMedia("(prefers-color-scheme: dark)").matches
+)
+
 const domNode = document.getElementById("savory-chrome-extension-app")
 if (domNode) {
   const root = createRoot(domNode)

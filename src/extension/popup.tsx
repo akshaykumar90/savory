@@ -1,8 +1,8 @@
 import EditTags from "@/components/edit-tags"
+import { Button } from "@/components/ui/button"
 import useNewBookmark from "@/lib/use-new-bookmark"
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react"
-import { CheckCircleIcon, XCircleIcon } from "@heroicons/react/20/solid"
-import { useEffect } from "react"
+import { CircleCheckIcon, CircleXIcon, LoaderCircleIcon } from "lucide-react"
+import { useEffect, useState } from "react"
 import browser from "webextension-polyfill"
 
 const SAVORY_APP_URL = import.meta.env.VITE_APP_BASE_URL
@@ -45,15 +45,18 @@ function PopupContents() {
 
   if (isPending || isIdle) {
     return (
-      <div className="flex min-h-[187px] items-center justify-center">
-        <Spinner />
+      <div className="flex min-h-[136px] items-center justify-center">
+        <LoaderCircleIcon
+          className="size-5 animate-spin text-primary"
+          aria-label="Saving"
+        />
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="rounded-md p-4">
+      <div className="p-3">
         {error.data?.httpStatus === 401 ? (
           <LoginError />
         ) : (
@@ -63,137 +66,95 @@ function PopupContents() {
     )
   }
 
-  const now = Date.now()
-  const bookmarkCreated = bookmark.dateAdded.getTime()
-  const tenSecondMillis = 10 * 1000
-  const isOldBookmark = now > bookmarkCreated + tenSecondMillis
+  return <SavedBookmark bookmark={bookmark} />
+}
+
+function SavedBookmark({
+  bookmark,
+}: {
+  bookmark: NonNullable<ReturnType<typeof useNewBookmark>["data"]>
+}) {
+  const [isEditingTags, setIsEditingTags] = useState(false)
+  // Checked once, so that the message doesn't change while the popup is open
+  const [isOldBookmark] = useState(
+    () => Date.now() > bookmark.dateAdded.getTime() + 10 * 1000
+  )
 
   return (
-    <Popover className="relative">
-      <div className="rounded-md bg-green-50 p-4">
-        <div className="flex">
-          <div className="flex-shrink-0">
-            <CheckCircleIcon
-              className="h-5 w-5 text-green-400"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="ml-3">
-            {isOldBookmark ? (
-              <>
-                <h3 className="text-sm font-medium text-green-800">
-                  Already saved!
-                </h3>
-                <div className="mt-2 text-sm text-green-700">
-                  <p>
-                    Last added on{" "}
-                    {bookmark.dateAdded.toLocaleDateString(undefined, {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </p>
-                </div>
-              </>
-            ) : (
-              <>
-                <h3 className="text-sm font-medium text-green-800">
-                  Added to Savory
-                </h3>
-                <div className="mt-2 text-sm text-green-700">
-                  <p>{bookmark.title}</p>
-                </div>
-              </>
-            )}
-            <div className="mt-4">
-              <div className="-mx-2 -my-1.5 flex">
-                <PopoverButton
-                  type="button"
-                  className="rounded-md bg-green-50 px-2 py-1.5 text-sm font-medium text-green-800 hover:bg-green-100 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2 focus:ring-offset-green-50"
-                >
-                  <span>Add tags</span>
-                </PopoverButton>
-                <button
-                  type="button"
-                  onClick={() => openSavory()}
-                  className="ml-3 rounded-md bg-green-50 px-2 py-1.5 text-sm font-medium text-green-800 hover:bg-green-100 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2 focus:ring-offset-green-50"
-                >
-                  Open Savory
-                </button>
-              </div>
-            </div>
+    <div className="space-y-2">
+      <div className="flex gap-2.5 rounded-xl bg-accent p-3.5">
+        <CircleCheckIcon
+          className="size-5 shrink-0 text-primary"
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-sm font-medium text-accent-foreground">
+            {isOldBookmark ? "Already saved" : "Added to Savory"}
+          </h1>
+          <p className="mt-1 line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
+            {isOldBookmark
+              ? `Last added on ${bookmark.dateAdded.toLocaleDateString(
+                  undefined,
+                  {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  }
+                )}`
+              : bookmark.title || bookmark.url}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={isEditingTags}
+              onClick={() => setIsEditingTags(!isEditingTags)}
+            >
+              Add tags
+            </Button>
+            <Button variant="outline" size="sm" onClick={openSavory}>
+              Open Savory
+            </Button>
           </div>
         </div>
       </div>
-      <PopoverPanel focus className="mt-2">
-        <EditTags bookmarkId={bookmark.id} />
-      </PopoverPanel>
-    </Popover>
-  )
-}
-
-function Spinner() {
-  return (
-    <svg
-      className="h-5 w-5 animate-spin text-primary"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-    >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      ></circle>
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      ></path>
-    </svg>
+      {isEditingTags && (
+        <div className="overflow-hidden rounded-xl border">
+          <EditTags bookmarkId={bookmark.id} autoFocus />
+        </div>
+      )}
+    </div>
   )
 }
 
 function LoginError() {
   return (
     <div>
-      <h3 className="text-lg font-medium leading-6 text-gray-900">
-        Login to Savory
-      </h3>
-      <div className="mt-2 max-w-xl text-sm text-gray-500">
-        <p>
-          To add this tab to Savory, you need to log in or create a new account.
-        </p>
-      </div>
-      <div className="mt-5">
-        <button
-          type="button"
-          onClick={() => openSavory()}
-          className="inline-flex items-center rounded-md border border-transparent bg-sky-600 px-4 py-2 font-medium text-white shadow-sm hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 sm:text-sm"
-        >
-          Login
-        </button>
-      </div>
+      <h1 className="font-medium">Log in to Savory</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        To add this tab to Savory, you need to log in or create a new account.
+      </p>
+      <Button size="lg" className="mt-4" onClick={openSavory}>
+        Log in
+      </Button>
     </div>
   )
 }
 
 function GenericError({ message }: { message: string }) {
   return (
-    <div className="flex">
-      <div className="flex-shrink-0">
-        <XCircleIcon className="h-5 w-5 text-red-400" aria-hidden="true" />
-      </div>
-      <div className="ml-3">
-        <h3 className="text-sm font-medium text-red-800">
+    <div className="flex gap-2.5">
+      <CircleXIcon
+        className="mt-0.5 size-5 shrink-0 text-destructive"
+        aria-hidden="true"
+      />
+      <div className="min-w-0">
+        <h1 className="text-sm font-medium">
           There was an error adding to Savory
-        </h3>
-        <div className="mt-2 text-sm text-red-700">
-          <p>{message}</p>
-        </div>
+        </h1>
+        <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
+          {message}
+        </p>
       </div>
     </div>
   )
