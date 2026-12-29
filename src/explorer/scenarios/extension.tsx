@@ -16,6 +16,21 @@ async function getSavedTab() {
   }
 }
 
+async function getLongTitleTab() {
+  return {
+    title:
+      "What we learned from moving a ten year old application to a new database without any downtime, and everything we would do differently if we had to start over again | The Example Engineering Blog",
+    url: "https://engineering.example/database-migration",
+  }
+}
+
+async function getUnbreakableTitleTab() {
+  return {
+    title: "sixth_international_workshop_hpts_1995_no_phone_numbers.pdf",
+    url: "https://papers.example/hpts-1995.pdf",
+  }
+}
+
 const openSavory = () => {}
 
 // The extension doesn't load the app's font
@@ -32,6 +47,25 @@ function NewBookmark() {
   return (
     <ExtensionPage>
       <PopupContents getCurrentTab={getNewTab} openSavory={openSavory} />
+    </ExtensionPage>
+  )
+}
+
+function LongTitle() {
+  return (
+    <ExtensionPage>
+      <PopupContents getCurrentTab={getLongTitleTab} openSavory={openSavory} />
+    </ExtensionPage>
+  )
+}
+
+function UnbreakableTitle() {
+  return (
+    <ExtensionPage>
+      <PopupContents
+        getCurrentTab={getUnbreakableTitleTab}
+        openSavory={openSavory}
+      />
     </ExtensionPage>
   )
 }
@@ -57,6 +91,19 @@ export const extension: ComponentEntry[] = [
     source: "src/extension/popup-contents.tsx",
     scenarios: [
       { ...shared, id: "added", name: "Added", render: NewBookmark },
+      {
+        ...shared,
+        id: "long-title",
+        name: "Long title",
+        render: LongTitle,
+      },
+      {
+        ...shared,
+        id: "unbreakable-title",
+        name: "Unbreakable title",
+        note: "A file name without spaces has to wrap instead of overflowing.",
+        render: UnbreakableTitle,
+      },
       {
         ...shared,
         id: "already-saved",
