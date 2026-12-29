@@ -1,9 +1,5 @@
-import EditTags from "@/components/edit-tags"
-import { Button } from "@/components/ui/button"
-import useNewBookmark from "@/lib/use-new-bookmark"
-import { CircleCheckIcon, CircleXIcon, LoaderCircleIcon } from "lucide-react"
-import { useEffect, useState } from "react"
 import browser from "webextension-polyfill"
+import PopupContents from "./popup-contents"
 
 const SAVORY_APP_URL = import.meta.env.VITE_APP_BASE_URL
 
@@ -11,151 +7,16 @@ function openSavory() {
   browser.tabs.create({ url: SAVORY_APP_URL })
 }
 
+async function getCurrentTab() {
+  const [tab] = await browser.tabs.query({
+    active: true,
+    lastFocusedWindow: true,
+  })
+  return tab
+}
+
 export default function Popup() {
   return (
-    <div className="w-[300px] p-2">
-      <PopupContents />
-    </div>
-  )
-}
-
-function PopupContents() {
-  const {
-    isPending,
-    isIdle,
-    data: bookmark,
-    error,
-    mutate: addBookmark,
-  } = useNewBookmark()
-
-  useEffect(() => {
-    const saveCurrentTab = async () => {
-      let queryOptions = { active: true, lastFocusedWindow: true }
-      let [tab] = await browser.tabs.query(queryOptions)
-      if (tab && tab.url) {
-        addBookmark({
-          dateAddedMs: Date.now(),
-          title: tab.title ?? "",
-          url: tab.url,
-        })
-      }
-    }
-    saveCurrentTab()
-  }, [addBookmark])
-
-  if (isPending || isIdle) {
-    return (
-      <div className="flex min-h-[136px] items-center justify-center">
-        <LoaderCircleIcon
-          className="size-5 animate-spin text-primary"
-          aria-label="Saving"
-        />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="p-3">
-        {error.data?.httpStatus === 401 ? (
-          <LoginError />
-        ) : (
-          <GenericError message={error.message} />
-        )}
-      </div>
-    )
-  }
-
-  return <SavedBookmark bookmark={bookmark} />
-}
-
-function SavedBookmark({
-  bookmark,
-}: {
-  bookmark: NonNullable<ReturnType<typeof useNewBookmark>["data"]>
-}) {
-  const [isEditingTags, setIsEditingTags] = useState(false)
-  // Checked once, so that the message doesn't change while the popup is open
-  const [isOldBookmark] = useState(
-    () => Date.now() > bookmark.dateAdded.getTime() + 10 * 1000
-  )
-
-  return (
-    <div className="space-y-2">
-      <div className="flex gap-2.5 rounded-xl bg-accent p-3.5">
-        <CircleCheckIcon
-          className="size-5 shrink-0 text-primary"
-          aria-hidden="true"
-        />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-sm font-medium text-accent-foreground">
-            {isOldBookmark ? "Already saved" : "Added to Savory"}
-          </h1>
-          <p className="mt-1 line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
-            {isOldBookmark
-              ? `Last added on ${bookmark.dateAdded.toLocaleDateString(
-                  undefined,
-                  {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  }
-                )}`
-              : bookmark.title || bookmark.url}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-expanded={isEditingTags}
-              onClick={() => setIsEditingTags(!isEditingTags)}
-            >
-              Add tags
-            </Button>
-            <Button variant="outline" size="sm" onClick={openSavory}>
-              Open Savory
-            </Button>
-          </div>
-        </div>
-      </div>
-      {isEditingTags && (
-        <div className="overflow-hidden rounded-xl border">
-          <EditTags bookmarkId={bookmark.id} autoFocus />
-        </div>
-      )}
-    </div>
-  )
-}
-
-function LoginError() {
-  return (
-    <div>
-      <h1 className="font-medium">Log in to Savory</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        To add this tab to Savory, you need to log in or create a new account.
-      </p>
-      <Button size="lg" className="mt-4" onClick={openSavory}>
-        Log in
-      </Button>
-    </div>
-  )
-}
-
-function GenericError({ message }: { message: string }) {
-  return (
-    <div className="flex gap-2.5">
-      <CircleXIcon
-        className="mt-0.5 size-5 shrink-0 text-destructive"
-        aria-hidden="true"
-      />
-      <div className="min-w-0">
-        <h1 className="text-sm font-medium">
-          There was an error adding to Savory
-        </h1>
-        <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
-          {message}
-        </p>
-      </div>
-    </div>
+    <PopupContents getCurrentTab={getCurrentTab} openSavory={openSavory} />
   )
 }

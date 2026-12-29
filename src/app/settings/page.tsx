@@ -1,3 +1,4 @@
+import { updateUser } from "@/actions"
 import { Metadata } from "next"
 import { redirect } from "next/navigation"
 import EditProfile from "./edit-profile"
@@ -21,6 +22,7 @@ export default async function SettingsPage() {
           userCreatedAt={user.createdAt}
           fullName={user.fullName ?? undefined}
           email={user.email ?? undefined}
+          updateUser={updateUser}
         />
       </div>
     </>
