@@ -2,7 +2,7 @@ import EditTags from "@/components/edit-tags"
 import { Button } from "@/components/ui/button"
 import useNewBookmark from "@/lib/use-new-bookmark"
 import { CircleCheckIcon, CircleXIcon, LoaderCircleIcon } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 type PopupContentsProps = {
   getCurrentTab: () => Promise<{ url?: string; title?: string } | undefined>
@@ -13,7 +13,7 @@ type PopupContentsProps = {
 // the component explorer can render it on a normal page.
 export default function PopupContents(props: PopupContentsProps) {
   return (
-    <div className="w-[300px] p-2">
+    <div className="w-[260px] p-2">
       <SaveCurrentTab {...props} />
     </div>
   )
@@ -76,13 +76,28 @@ function SavedBookmark({
   openSavory: () => void
 }) {
   const [isEditingTags, setIsEditingTags] = useState(false)
+  const editTagsButtonRef = useRef<HTMLButtonElement>(null)
   // Checked once, so that the message doesn't change while the popup is open
   const [isOldBookmark] = useState(
     () => Date.now() > bookmark.dateAdded.getTime() + 10 * 1000
   )
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (
+      e.key === "Escape" &&
+      isEditingTags &&
+      // Escape can also cancel text that is being composed
+      !e.nativeEvent.isComposing
+    ) {
+      // Otherwise the browser closes the whole popup
+      e.preventDefault()
+      setIsEditingTags(false)
+      editTagsButtonRef.current?.focus()
+    }
+  }
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" onKeyDown={handleKeyDown}>
       <div className="flex gap-2.5 rounded-xl bg-accent p-3.5">
         <CircleCheckIcon
           className="size-5 shrink-0 text-primary"
@@ -92,7 +107,7 @@ function SavedBookmark({
           <h1 className="text-sm font-medium text-accent-foreground">
             {isOldBookmark ? "Already saved" : "Added to Savory"}
           </h1>
-          <p className="mt-1 line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
+          <p className="mt-1 line-clamp-2 text-xs wrap-anywhere text-muted-foreground">
             {isOldBookmark
               ? `Last added on ${bookmark.dateAdded.toLocaleDateString(
                   undefined,
@@ -106,6 +121,7 @@ function SavedBookmark({
           </p>
           <div className="mt-3 flex gap-2">
             <Button
+              ref={editTagsButtonRef}
               variant="outline"
               size="sm"
               aria-expanded={isEditingTags}
@@ -121,7 +137,11 @@ function SavedBookmark({
       </div>
       {isEditingTags && (
         <div className="overflow-hidden rounded-xl border">
-          <EditTags bookmarkId={bookmark.id} autoFocus />
+          <EditTags
+            bookmarkId={bookmark.id}
+            autoFocus
+            suggestWhenEmpty={false}
+          />
         </div>
       )}
     </div>

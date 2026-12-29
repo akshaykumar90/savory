@@ -68,7 +68,18 @@ export const extension: ComponentEntry[] = [
         id: "editing-tags",
         name: "Editing tags",
         render: SavedBookmark,
+        note: "Tags are only suggested after typing.",
         play: (ui) => ui.click("Add tags"),
+      },
+      {
+        ...shared,
+        id: "tag-suggestions",
+        name: "Tag suggestions",
+        render: SavedBookmark,
+        play: async (ui) => {
+          await ui.click("Add tags")
+          await ui.type("add a tag", "de")
+        },
       },
       {
         ...shared,

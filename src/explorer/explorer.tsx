@@ -31,7 +31,7 @@ const viewports: Record<
   Viewport,
   { width: number; height: number; isTouch: boolean }
 > = {
-  popup: { width: 316, height: 480, isTouch: false },
+  popup: { width: 276, height: 480, isTouch: false },
   // The part of the screen that Safari leaves for the page
   phone: { width: 390, height: 664, isTouch: true },
   tablet: { width: 820, height: 900, isTouch: true },

@@ -12,7 +12,7 @@ import { cleanTagName, isSameTag, lookupTags } from "@/lib/tag-lookup"
 import useBookmarkTags from "@/lib/use-bookmark-tags"
 import { cn } from "cn"
 import { PlusIcon } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 // Most rows to show in the list, including the one to create a tag
 const MAX_ITEMS = 3
@@ -22,6 +22,8 @@ type EditTagsProps = {
   pageTags?: string[]
   inputRef?: React.Ref<HTMLInputElement>
   autoFocus?: boolean
+  // Whether to suggest tags before anything is typed
+  suggestWhenEmpty?: boolean
 }
 
 export default function EditTags({
@@ -29,10 +31,12 @@ export default function EditTags({
   pageTags = [],
   inputRef,
   autoFocus,
+  suggestWhenEmpty = true,
 }: EditTagsProps) {
   const bookmarkIds = Array.isArray(bookmarkId) ? bookmarkId : [bookmarkId]
 
   const [inputValue, setInputValue] = useState("")
+  const highlightedTag = useRef<string | undefined>(undefined)
 
   const {
     tags: bookmarkTags,
@@ -59,11 +63,14 @@ export default function EditTags({
     )
   // Tags that are already added are shown as chips. Leaving them out of the list
   // also makes sure that picking a suggestion never removes a tag.
-  const matches = lookupTags(
-    allTags.filter(([tag]) => !bookmarkTags.includes(tag)),
-    query,
-    isNewTag ? MAX_ITEMS - 1 : MAX_ITEMS
-  )
+  const matches =
+    query !== "" || suggestWhenEmpty
+      ? lookupTags(
+          allTags.filter(([tag]) => !bookmarkTags.includes(tag)),
+          query,
+          isNewTag ? MAX_ITEMS - 1 : MAX_ITEMS
+        )
+      : []
   const items = isNewTag ? [...matches, query] : matches
 
   const handleValueChange = (
@@ -83,6 +90,28 @@ export default function EditTags({
       .forEach((name) => removeTag({ name, bookmarkIds }))
   }
 
+  // Tab adds the highlighted tag, like Enter. Without any text it moves the focus
+  // as usual, so that it's still possible to leave the input.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (
+      e.key !== "Tab" ||
+      e.shiftKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.nativeEvent.isComposing ||
+      query === ""
+    ) {
+      return
+    }
+    e.preventDefault()
+    const name = highlightedTag.current
+    if (name !== undefined && items.includes(name)) {
+      setInputValue("")
+      addTag({ name, bookmarkIds })
+    }
+  }
+
   return (
     <Combobox
       multiple
@@ -95,6 +124,9 @@ export default function EditTags({
       onValueChange={handleValueChange}
       inputValue={inputValue}
       onInputValueChange={setInputValue}
+      onItemHighlighted={(tag) => {
+        highlightedTag.current = tag
+      }}
     >
       <div className="p-2">
         <ComboboxChips className="min-h-9">
@@ -103,18 +135,20 @@ export default function EditTags({
               key={tag}
               aria-label={tag}
               className={cn(
+                "max-w-full",
                 isPageTag(tag) && "bg-accent text-accent-foreground"
               )}
             >
-              {tag}
+              <span className="truncate">{tag}</span>
             </ComboboxChip>
           ))}
           <ComboboxChipsInput
             ref={inputRef}
             autoFocus={autoFocus}
+            onKeyDown={handleKeyDown}
             aria-label="Add a tag"
             placeholder={tags.length > 0 ? "Add a tag" : "Search or add a tag"}
-            className="h-6 min-w-24 bg-transparent px-1 text-base placeholder:text-muted-foreground md:text-sm"
+            className="h-6 min-w-24 bg-transparent px-1 text-xs placeholder:text-muted-foreground"
           />
         </ComboboxChips>
         {query !== "" && items.length === 0 && (
