@@ -6,7 +6,7 @@ import NavSidebar from "./nav-sidebar"
 import SearchBar from "./search-bar"
 import TabBar from "./tab-bar"
 
-// The layout around every page, without fetching any data. The design explorer
+// The layout around every page, without fetching any data. The component explorer
 // renders it with a made up user.
 export default function AppFrame({
   userMenu,

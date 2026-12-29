@@ -1,12 +1,12 @@
-import { ClientExplorer } from "@/design/client-only"
+import { ClientExplorer } from "@/explorer/client-only"
 import type { Metadata } from "next"
 import { Suspense } from "react"
 
 export const metadata: Metadata = {
-  title: "Design explorer – Savory",
+  title: "Component explorer – Savory",
 }
 
-export default function DesignPage() {
+export default function ComponentsPage() {
   return (
     <Suspense>
       <ClientExplorer />

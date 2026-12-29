@@ -1,5 +1,5 @@
-import { ClientPreview } from "@/design/client-only"
-import { previewScript } from "@/design/preview-script"
+import { ClientPreview } from "@/explorer/client-only"
+import { previewScript } from "@/explorer/preview-script"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {

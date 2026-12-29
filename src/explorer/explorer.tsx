@@ -134,7 +134,7 @@ function Sidebar({
       className="flex w-60 shrink-0 flex-col border-r bg-sidebar"
     >
       <div className="space-y-2 border-b p-3">
-        <h1 className="px-1 text-sm font-semibold">Design explorer</h1>
+        <h1 className="px-1 text-sm font-semibold">Component explorer</h1>
         <Input
           type="search"
           value={filter}
@@ -218,7 +218,7 @@ export default function Explorer() {
   const hrefWith = (changes: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString())
     Object.entries(changes).forEach(([key, value]) => params.set(key, value))
-    return `/design?${params.toString().replaceAll("%2F", "/")}`
+    return `/components?${params.toString().replaceAll("%2F", "/")}`
   }
   const setParam = (key: string, value: string) =>
     window.history.replaceState(null, "", hrefWith({ [key]: value }))
@@ -292,7 +292,7 @@ function Canvas({
   const isStacked = viewport.width > 500
 
   const srcFor = (theme: Theme) =>
-    `/design/preview/${view}?theme=${theme}${viewport.isTouch ? "&touch=1" : ""}`
+    `/components/preview/${view}?theme=${theme}${viewport.isTouch ? "&touch=1" : ""}`
   const latency = network.latency ?? scenario.network?.latency ?? 300
   const fail = network.fail ?? scenario.network?.fail ?? false
   // Scenarios can have their own

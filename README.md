@@ -12,9 +12,9 @@ Check out the [homepage][0] for more information!
 npm run dev
 ```
 
-### Design explorer
+### Component explorer
 
-Run `npm run next` and open http://localhost:3000/design to work on components without the rest of the app. It doesn't need a database or an account.
+Run `npm run next` and open http://localhost:3000/components to work on components without the rest of the app. It doesn't need a database or an account.
 
 ### Linting
 

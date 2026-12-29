@@ -29,7 +29,7 @@ function postToExplorer(message: PreviewMessage) {
 }
 
 const onNavigate = (url: string) =>
-  postToExplorer({ type: "design:navigated", url })
+  postToExplorer({ type: "explorer:navigated", url })
 
 function getInitialNetwork(scenario: Scenario): Network {
   const params = new URLSearchParams(window.location.search)
@@ -165,7 +165,7 @@ function ScenarioPreview({ scenario }: { scenario: Scenario }) {
     const onMessage = (event: MessageEvent<SettingsMessage>) => {
       if (
         event.origin !== window.location.origin ||
-        event.data?.type !== "design:settings"
+        event.data?.type !== "explorer:settings"
       ) {
         return
       }
@@ -176,7 +176,7 @@ function ScenarioPreview({ scenario }: { scenario: Scenario }) {
       }
     }
     window.addEventListener("message", onMessage)
-    postToExplorer({ type: "design:ready" })
+    postToExplorer({ type: "explorer:ready" })
     return () => window.removeEventListener("message", onMessage)
   }, [scenario])
 
@@ -253,7 +253,7 @@ export default function Preview({
   if (!scenario) {
     return (
       <PreviewError
-        error={`There is no scenario "${componentId}/${scenarioId}". See /design for all of them.`}
+        error={`There is no scenario "${componentId}/${scenarioId}". See /components for all of them.`}
       />
     )
   }

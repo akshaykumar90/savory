@@ -43,7 +43,7 @@ export default function PreviewFrame({
 
   useEffect(() => {
     const sendSettings = () => {
-      const message: SettingsMessage = { type: "design:settings", css, network }
+      const message: SettingsMessage = { type: "explorer:settings", css, network }
       frameRef.current?.contentWindow?.postMessage(
         message,
         window.location.origin
@@ -53,9 +53,9 @@ export default function PreviewFrame({
       if (event.source !== frameRef.current?.contentWindow) {
         return
       }
-      if (event.data?.type === "design:ready") {
+      if (event.data?.type === "explorer:ready") {
         sendSettings()
-      } else if (event.data?.type === "design:navigated") {
+      } else if (event.data?.type === "explorer:navigated") {
         onNavigate(event.data.url)
       }
     }

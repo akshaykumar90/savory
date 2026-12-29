@@ -92,7 +92,7 @@ export function createFakeBackend(data: {
       }
       default:
         throw new Error(
-          `The fake backend doesn't handle "${path}". Add it to src/design/fake-backend.ts.`
+          `The fake backend doesn't handle "${path}". Add it to src/explorer/fake-backend.ts.`
         )
     }
   }

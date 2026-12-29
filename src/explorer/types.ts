@@ -47,12 +47,12 @@ export type ComponentEntry = {
 
 // Sent by a preview to the explorer around it
 export type PreviewMessage =
-  | { type: "design:ready" }
-  | { type: "design:navigated"; url: string }
+  | { type: "explorer:ready" }
+  | { type: "explorer:navigated"; url: string }
 
 // Sent by the explorer to its previews
 export type SettingsMessage = {
-  type: "design:settings"
+  type: "explorer:settings"
   css: string
   network: Partial<Network>
 }

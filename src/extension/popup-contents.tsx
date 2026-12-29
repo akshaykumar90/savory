@@ -10,7 +10,7 @@ type PopupContentsProps = {
 }
 
 // Everything in the popup, without using the browser's extension APIs. That way
-// the design explorer can render it on a normal page.
+// the component explorer can render it on a normal page.
 export default function PopupContents(props: PopupContentsProps) {
   return (
     <div className="w-[300px] p-2">
