@@ -1,6 +1,5 @@
 "use client"
 
-import { updateUser } from "@/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,24 +9,25 @@ import { useActionState } from "react"
 const mktSiteUrl = process.env.NEXT_PUBLIC_MKT_SITE_URL
 const feedbackUrl = `${mktSiteUrl}/feedback`
 
-// Without this, a failed save would replace the whole page with an error
-async function saveProfile(_prevState: unknown, formData: FormData) {
-  try {
-    await updateUser(null, formData)
-    return null
-  } catch (error) {
-    // Redirects are thrown too
-    unstable_rethrow(error)
-    return { unsavedName: String(formData.get("name")) }
-  }
-}
-
 export default function EditProfile(props: {
   userCreatedAt: Date
   fullName?: string
   email?: string
+  updateUser: (prevState: null, formData: FormData) => Promise<null>
 }) {
-  const { userCreatedAt, fullName, email } = props
+  const { userCreatedAt, fullName, email, updateUser } = props
+
+  // Without this, a failed save would replace the whole page with an error
+  const saveProfile = async (_prevState: unknown, formData: FormData) => {
+    try {
+      await updateUser(null, formData)
+      return null
+    } catch (error) {
+      // Redirects are thrown too
+      unstable_rethrow(error)
+      return { unsavedName: String(formData.get("name")) }
+    }
+  }
   const [failure, formAction, isPending] = useActionState(saveProfile, null)
 
   return (
