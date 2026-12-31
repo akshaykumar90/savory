@@ -57,8 +57,12 @@ if [ ! -e "$installed" ] || [ package-lock.json -nt "$installed" ]; then
   npm ci >>"$log" 2>&1 || fail "npm ci failed."
 fi
 
+# The setup script of the cloud environment installs CockroachDB. It needs
+# binaries.cockroachdb.com as an allowed domain:
+#
+#   curl -fsSL https://binaries.cockroachdb.com/cockroach-v23.2.4.linux-amd64.tgz | tar -xz -C /tmp && install /tmp/cockroach-v23.2.4.linux-amd64/cockroach /usr/local/bin/cockroach
 if ! command -v cockroach >/dev/null; then
-  fail "dependencies are installed, but CockroachDB is not, so only /components works. The environment needs the setup script from README.md."
+  fail "dependencies are installed, but CockroachDB is not, so only /components works. The setup script of the cloud environment has to install it, see the comment in .claude/hooks/cloud-session-start.sh."
 fi
 
 # Processes don't survive when the VM is restored, so check every time.
