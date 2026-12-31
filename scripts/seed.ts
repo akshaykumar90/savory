@@ -1,17 +1,20 @@
 // Prepares a local database for development: creates the tables if there are none,
 // then adds a test user with made up bookmarks. Running it again changes nothing.
+//
+// Node runs this file directly, without a bundler. So everything it imports, including
+// bookmark.ts, needs relative imports with file extensions and `import type` for types.
 import {
   createBookmark,
   createBookmarkWithoutTags,
-} from "@/db/queries/bookmark"
-import type { Session } from "@/db/drizzle"
-import * as schema from "@/db/schema"
+} from "../src/db/queries/bookmark.ts"
+import type { Session } from "../src/db/drizzle.ts"
+import * as schema from "../src/db/schema.ts"
 import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/postgres-js"
 import { readFile } from "node:fs/promises"
 import postgres from "postgres"
-import { seedBookmarks } from "./seed-data"
-import { requireLocalUrl, testUser } from "./test-user"
+import { seedBookmarks } from "./seed-data.ts"
+import { requireLocalUrl, testUser } from "./test-user.ts"
 
 const TABLES = ["user", "bookmark", "user_tag", "bookmark_tags"]
 

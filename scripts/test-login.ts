@@ -1,7 +1,7 @@
 // Prints a session cookie for the test user, to use the app without Auth0. It's
 // signed with the AUTH0_SECRET in .env.local and is valid for an hour.
 import { generateSessionCookie } from "@auth0/nextjs-auth0/testing"
-import { requireLocalUrl, testUser } from "./test-user"
+import { requireLocalUrl, testUser } from "./test-user.ts"
 
 async function main() {
   requireLocalUrl("APP_BASE_URL")

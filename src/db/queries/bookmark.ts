@@ -20,10 +20,10 @@ import {
   SQL,
   sql,
 } from "drizzle-orm"
-import { PgSelect } from "drizzle-orm/pg-core"
+import type { PgSelect } from "drizzle-orm/pg-core"
 import { getDomain } from "tldts"
-import { Session } from "../drizzle"
-import { bookmarks, bookmarkTags, userTags } from "../schema"
+import type { Session } from "../drizzle"
+import { bookmarks, bookmarkTags, userTags } from "../schema.ts"
 
 ///////////////////////////////////////////////////////////////////////////////
 //// Bookmarks
