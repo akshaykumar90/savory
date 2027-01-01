@@ -49,20 +49,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Like the VM: Node 22 by default, Node 24 in /opt/node24.
-      - name: Setup Node.js 24
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: '.node-version'
           cache: 'npm'
-
-      - name: Link Node.js 24
-        run: sudo ln -s "$(dirname "$(dirname "$(command -v node)")")" /opt/node24
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
 
       # Keep in sync with the comment in .claude/hooks/cloud-session-start.sh.
       - name: Install CockroachDB
@@ -94,7 +85,6 @@ jobs:
 
       - name: Use the app as the test user
         run: |
-          export PATH="/opt/node24/bin:$PATH"
           npm run next >"$RUNNER_TEMP/next.log" 2>&1 &
           cookie="$(npm run -s test:login)"
 
