@@ -28,3 +28,78 @@ jobs:
 
       - name: Run lint
         run: npm run lint
+
+  # Runs the startup script of Claude Code cloud sessions on a clean machine, then
+  # uses the app the way AGENTS.md describes.
+  cloud-setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        shell: bash # with pipefail
+
+    env:
+      CLAUDE_CODE_REMOTE: 'true'
+      # Update these when scripts/seed-data.ts changes.
+      BOOKMARKS: 125
+      NOODLES_BOOKMARKS: 6
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      # Keep in sync with the comment in .claude/hooks/cloud-session-start.sh.
+      - name: Install CockroachDB
+        run: |
+          curl -fsSL https://binaries.cockroachdb.com/cockroach-v23.2.4.linux-amd64.tgz | tar -xz -C /tmp
+          sudo install /tmp/cockroach-v23.2.4.linux-amd64/cockroach /usr/local/bin/cockroach
+
+      # The script exits with 0 when it fails, so check what it prints.
+      - name: Run the startup script
+        run: |
+          output="$(.claude/hooks/cloud-session-start.sh)"
+          echo "$output"
+          [[ "$output" == "Cloud setup is done"* ]]
+
+      - name: Check the database
+        run: |
+          count="$(cockroach sql --insecure --host=localhost:26257 --format=tsv -e 'SELECT count(*) FROM bookmark' | tail -n 1)"
+          echo "$count bookmarks"
+          [[ "$count" == "$BOOKMARKS" ]]
+
+      - name: Run the startup script again
+        run: |
+          output="$(.claude/hooks/cloud-session-start.sh)"
+          echo "$output"
+          [[ "$output" == "Cloud setup is done"* ]]
+          count="$(cockroach sql --insecure --host=localhost:26257 --format=tsv -e 'SELECT count(*) FROM bookmark' | tail -n 1)"
+          echo "$count bookmarks"
+          [[ "$count" == "$BOOKMARKS" ]]
+
+      - name: Use the app as the test user
+        run: |
+          npm run next >"$RUNNER_TEMP/next.log" 2>&1 &
+          cookie="$(npm run -s test:login)"
+
+          # React puts comments between the number and the word.
+          page() {
+            curl -fsS --retry 30 --retry-connrefused --retry-delay 1 --max-time 60 \
+              -b "$cookie" "http://localhost:3000$1" | sed 's/<!-- -->//g'
+          }
+          expect() {
+            grep -qF ">$2<" <<<"$(page "$1")" || { echo "$1 doesn't show \"$2\"."; exit 1; }
+            echo "$1 shows \"$2\"."
+          }
+          expect "/" "$BOOKMARKS bookmarks"
+          expect "/?q=noodles" "$NOODLES_BOOKMARKS bookmarks"
+
+      - name: Show the logs
+        if: failure()
+        run: tail -n +1 ~/.savory/session-start.log "$RUNNER_TEMP/next.log" || true

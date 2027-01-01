@@ -16,6 +16,10 @@ npm run dev
 
 Run `npm run next` and open http://localhost:3000/components to work on components without the rest of the app. It doesn't need a database or an account.
 
+### Test data
+
+`npm run db:seed` creates the tables in an empty local database and adds a test user with bookmarks. `npm run -s test:login` prints a session cookie for that user.
+
 ### Linting
 
 Install [pre-commit](https://pre-commit.com/).
