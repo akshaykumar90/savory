@@ -10,7 +10,7 @@ In a Claude Code cloud session (`CLAUDE_CODE_REMOTE=true`), `.claude/hooks/cloud
 
 - Start the app with `npm run next` and open `http://localhost:3000`. Don't use `npm run dev`: Caddy isn't installed and the database is already running.
 - Auth0 is not available. `npm run -s test:login` prints a session cookie (`__session=...`) for the test user, valid for an hour. Use it with `curl -b "$(npm run -s test:login)"`, or set it as a cookie for `localhost` in the browser.
-- The browser of the VM (`/usr/bin/google-chrome`) counts as an isolated browser. To script it, install `playwright-core` outside the repository and launch it with that `executablePath`.
+- The preinstalled Chromium of the VM counts as an isolated browser.
 - Login, logout and signup can't be tested here. Say so if a change affects them.
 
 # Test data
